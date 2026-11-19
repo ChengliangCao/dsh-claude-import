@@ -1,0 +1,3 @@
+- insert:
+    - id: claude-import
+      name: '@local/dsh-claude-import'

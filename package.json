@@ -1,0 +1,24 @@
+{
+  "name": "dsh-claude-migration",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test": "node --test packages/*/tests/*.test.mjs",
+    "typecheck": "tsc -p packages/claude-parser && tsc -p packages/claude-import",
+    "build": "node packages/claude-import/build.mjs",
+    "test:dsh": "node scripts/test-dsh.mjs",
+    "test:scale": "node --max-old-space-size=128 scripts/test-scale.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.0",
+    "@types/react": "18.3.12",
+    "esbuild": "0.25.12",
+    "react": "18.3.1",
+    "react-test-renderer": "18.3.1",
+    "typescript": "5.9.3"
+  }
+}
