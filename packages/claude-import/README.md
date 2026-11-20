@@ -1,6 +1,6 @@
 # 导入 Claude 对话
 
-DeepSeek Harness Desktop 0.2.2-rc.3 的本地 Host + Client bundle。先按[仓库说明](../../README.md)构建，在 Plugins → Add plugin 选择本目录。通过 Plugins 禁用或移除可撤下导入入口，历史 Session 由 DSH 持久化服务保留。
+DeepSeek Harness Desktop 0.2.2-rc.3 / 0.2.2-rc.5 的本地 Host + Client bundle；其他版本启动时探测必需 API，兼容则以警告模式加载。先按[仓库说明](../../README.md)构建，在 Plugins → Add plugin 选择本目录。通过 Plugins 禁用或移除可撤下导入入口，历史 Session 由 DSH 持久化服务保留。
 
 在 Settings → 导入的“从 Claude 导入”分区上传解压后的 conversations.json，选择工作区并预览。Host 在每个分叉选择创建时间最晚的直接子消息，同时间按消息 ID 升序决定。Claude 导出没有标明当前活动分支，预览中的末条时间可用来核对选择。确认导入后保存两份 JSON 报告。分支报告包含其他叶子的 ID 和最多 60 个可见正文字，分享前请检查内容。
 

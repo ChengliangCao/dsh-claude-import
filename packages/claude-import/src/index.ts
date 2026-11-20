@@ -2,6 +2,7 @@ import {createRequire} from 'node:module'
 import {join} from 'node:path'
 import {stat} from 'node:fs/promises'
 import {routes} from './routes.ts'
+import {assessDshCompatibility} from './compat.ts'
 import type {ImportLimits} from './protocol.ts'
 import type {ImportIndex,Persistence} from './storage.ts'
 import type {Header,SeedEvent} from './seed.ts'
@@ -12,11 +13,24 @@ import type {Workspace} from './importer.ts'
 const resourceDir=(process as NodeJS.Process & {resourcesPath?:string}).resourcesPath
 const install=process.env.DSH_INSTALL_DIR??(resourceDir&&join(resourceDir,'app.asar/dsh/node_modules/@deepseek-ai/dsh'))
 const runtime=createRequire(install?join(install,'package.json'):import.meta.url)
-if(runtime('@deepseek-ai/dsh-session/package.json').version!=='0.2.2-rc.3')throw new Error('claude-import: unsupported DSH version')
-const {Session,SESSION_FORMAT_VERSION}=runtime('@deepseek-ai/dsh-session')
-const Schema=runtime('@deepseek-ai/schemastery')
-const {defineDomain,domainTable}=runtime('@deepseek-ai/dsh-storage-domain')
-const {z}=runtime('zod')
+const sessionModule=runtime('@deepseek-ai/dsh-session')
+const storageModule=runtime('@deepseek-ai/dsh-storage-domain')
+const schemaModule=runtime('@deepseek-ai/schemastery')
+const zodModule=runtime('zod')
+const dshVersion=sessionModule.version??runtime('@deepseek-ai/dsh-session/package.json').version
+const compatibility=assessDshCompatibility({
+  version:dshVersion,session:sessionModule,storageDomain:storageModule,schema:schemaModule,zod:zodModule
+})
+if(!compatibility.ok)throw new Error(
+  'claude-import: incompatible DSH '+dshVersion+' (missing '+compatibility.missing.join(', ')+')'
+)
+if(!compatibility.tested)console.warn(
+  'claude-import: untested DSH version '+dshVersion+'; required APIs are present, loading in compatibility mode'
+)
+const {Session,SESSION_FORMAT_VERSION}=sessionModule
+const Schema=schemaModule
+const {defineDomain,domainTable}=storageModule
+const {z}=zodModule
 const indexDomain=defineDomain({name:'claude_import',version:1,tables:{sources:domainTable(z.object({
   sessionId:z.string(),state:z.enum(['pending','complete']),count:z.number().int().positive(),digest:z.string(),
   createdAt:z.number(),updatedAt:z.number()

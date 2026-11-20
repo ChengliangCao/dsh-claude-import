@@ -2,9 +2,9 @@
 
 把 **Claude 官方数据导出**中的对话导入为 **DeepSeek Harness（DSH）原生 Session** 的插件。
 
-目标版本：DSH Desktop `0.2.2-rc.3`。解析器与导入插件独立实现，MIT。
+目标版本：DSH Desktop `0.2.2-rc.3` / `0.2.2-rc.5`；其他版本会在启动时探测必需 API，兼容时以警告模式加载。解析器与导入插件独立实现，MIT。
 
-> 当前状态：**P0 / v0.1.2**。已通过 23 项单元测试、构建、真实 DSH 集成测试与 62MB 合成导出规模测试。
+> 当前状态：**P0 / v0.1.4**。已通过 23 项单元测试、构建、真实 DSH 集成测试与 62MB 合成导出规模测试。
 
 ## 功能
 
@@ -51,7 +51,7 @@ npm run test:dsh
    packages/claude-import
    ```
 
-3. 若 DSH 提示刷新/重启，按提示完成；
+3. 若 DSH 提示刷新/重启，按提示完成；升级后需完整退出并重开 Desktop；
 4. 打开 **Settings → 导入**，选择 `conversations.json` 与目标 Workspace；
 5. 先预览，确认数量后再导入。
 
