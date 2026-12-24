@@ -1,10 +1,10 @@
 {
   "name": "@local/dsh-claude-import",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "description": "Import Claude conversations into a DSH 0.2.2-rc.3+ workspace (runtime compatibility probe)",
+  "description": "Import Claude conversations into DSH 0.3.0+ (SessionData API)",
   "main": "./dist/index.js",
   "icon": "./icon.svg",
   "exports": {

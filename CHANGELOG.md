@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — DSH 0.3.0 SessionData 迁移
+
+- 适配 DSH 0.3.0 的 SessionData/SessionStore API：`Session.create` 已移除；
+- 改用 `ctx.sessionData.create/open` 与 `checkSessionLog` 完成 seed 校验、持久化与恢复；
+- 兼容探测更新为检查 `checkSessionLog` 等新 API；
+- 回归测试覆盖 DSH 0.3.0 的导入、重复检测、冷启动回放；
+- 0.2.2-rc.3 / 0.2.2-rc.5 请继续使用 0.1.4。
+
 ## 0.1.4 — DSH 自动兼容
 
 - 不再写死 DSH 版本；启动时读取当前版本并探测 Session/Storage/Schema API；

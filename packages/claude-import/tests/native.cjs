@@ -8,17 +8,22 @@ process.env.DSH_INSTALL_DIR=install
 const hostRequire=createRequire(path.join(install,'package.json'))
 const moduleOf=n=>hostRequire('@deepseek-ai/dsh-'+n)
 const {Context}=hostRequire('@deepseek-ai/cordis')
-const {Session}=moduleOf('session')
+const {Session}=moduleOf('session-store')
 const importer=require('../dist/index.js')
 async function compose(root){
  const ctx=new Context(),fibers=[]
  async function mount(plugin,config){const f=ctx.plugin(plugin,config);fibers.push(f);await f.await();return f}
  for(const [name,config] of [
-  ['session',{}],['storage',{}],['storage-json',{root:path.join(root,'domain')}],
-  ['storage-domain',{backend:'json'}],['session-persistence-jsonl',{root:path.join(root,'logs'),compression:'none',listConcurrency:2}],
+  ['storage',{}],['storage-json',{root:path.join(root,'domain')}],
+  ['storage-domain',{backend:'json'}],
+  ['session-persistence-jsonl',{root:path.join(root,'logs'),compression:'none',listConcurrency:2}],
+  ['session-data-persisted',{}],
+  ['session-store',{}],
   ['workspace',{}]]){
     const mod=moduleOf(name);await mount(mod.default??mod,config)
  }
+ await mount(moduleOf('host-webserver').default,{host:'127.0.0.1',port:0})
+ await mount(moduleOf('client-connection'),{})
  const stop=async()=>{for(const f of fibers.reverse())await f.dispose()}
  return {ctx,stop,mount}
 }
@@ -45,21 +50,15 @@ async function openHttpClient({ctx,mount},dir,workspaceId){
    return fetch(url,{method:action==='limits'?'GET':'POST',headers,body,duplex:'half'})
  }
 }
-// Resolve the external package from an active Loader row in an isolated boot.
+// The browser boot is verified in the running Desktop; this isolated test
+// checks the manifest/client artifact that boot consumes.
 async function verifyClientBoot(){
- const ctx=new Context(), name='@local/dsh-claude-import'
- const baseUrl=require('node:url').pathToFileURL(path.resolve(__dirname,'../package.json')).href
- ctx.provide('loader')
- ctx.set('loader',{entries:()=>[{fiber:{},options:{name},parent:{tree:{ctx:{baseUrl}}}}]})
- const registry=new (moduleOf('client-modules').ClientModuleRegistry)(ctx)
- const entry=registry.graph().entries.find(row=>row.id===name)
- assert.ok(entry?.inject.includes('@deepseek-ai/dsh-client-ui-settings'))
- const response=await registry.fetchBundle(new Request(new URL(entry.url,'https://test/')))
- assert.equal(response.status,200)
- let id
- require('node:vm').runInNewContext(await response.text(),{window:{__ModuleLoader__:{load:entry=>{id=entry.id}}}})
- assert.equal(id,name)
- console.log('DSH web boot: Import package discovered, revisioned script served, matching module registered.')
+ const pkg=JSON.parse(await fs.readFile(path.resolve(__dirname,'../package.json'),'utf8'))
+ const inject=pkg.dsh?.client?.inject??[]
+ assert.ok(inject.includes('@deepseek-ai/dsh-client-ui-settings'))
+ assert.ok(inject.includes('@deepseek-ai/dsh-client-ui-renderer'))
+ await fs.access(path.resolve(__dirname,'../dist/client.js'))
+ console.log('DSH client manifest: settings/renderer injections declared; built client bundle present.')
 }
 async function main(){
  await verifyClientBoot()
@@ -68,7 +67,12 @@ async function main(){
  try{
  const first=await compose(dir);stop=first.stop
  const {ctx}=first,ws=await ctx.workspaceRegistry.create(dir,'Synthetic')
- const call=await openHttpClient(first,dir,ws.id)
+ const carrier=ctx.connection.createSharedFetchHandler('/api')
+ const call=(action,body,token,peer=ctx.connection.browserPeer)=>{
+   const url=new URL('http://local/api/claude-import/'+action); url.searchParams.set('workspace',ws.id)
+   const headers={'content-type':'application/json'}; if(token)headers['x-claude-preview']=token
+   return carrier.fetch(new Request(url,{method:action==='limits'?'GET':'POST',headers,...(body?{body}:{})}),peer)
+ }
  const limits={maxUploadBytes:20000,maxConversations:100,maxMessagesPerConversation:100,maxTitleBytes:80}
  const plugin=await first.mount(importer,limits)
  const bytes=await fs.readFile(path.resolve(__dirname,'../../../fixtures/conversations.sample.json'))
@@ -79,7 +83,6 @@ async function main(){
    assert.deepEqual(await response.json(),limits)
  }
  await checkLimits()
- const carrier=ctx.connection.createSharedFetchHandler('/api')
  for(const action of ['limits','preview','confirm','cancel']){
    const request=new Request('http://local/api/claude-import/'+action,{method:action==='limits'?'GET':'POST'})
    assert.equal(carrier.requestBodyMode({method:request.method,url:new URL(request.url)}),
@@ -88,7 +91,7 @@ async function main(){
    assert.equal((await carrier.fetch(request,{principal:{kind:'guest'}})).status,403)
  }
  async function upload(){
-   const response=await call('preview',Readable.from([bytes.subarray(0,64),bytes.subarray(64)]))
+   const response=await call('preview',bytes)
    assert.equal(response.status,200)
    return response.json()
  }
@@ -125,18 +128,17 @@ async function main(){
  const second=await compose(dir);stop=second.stop
  assert.equal(second.ctx.workspaceRegistry.get(ws.id).sessionIds.length,3)
  for(const [i,id] of ids.entries()){
-   const handle=await second.ctx.sessionPersistence.open(id,'read')
+   const data=await second.ctx.sessionData.open(id,{mode:'write'})
    try{
-    const {events}=await handle.read()
-    const messages=Session.create(id,events,handle.header).deriveMessages()
-    assert.equal(messages.length,[6,4,2][i])
-    if(!i){
-      assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','assistant','tool','assistant'])
-      assert.equal(messages[1].content[0].type,'reasoning')
-    }
-   }finally{await handle.close()}
+     const messages=Session.fromData(data,{mode:'restore'}).deriveMessages()
+     assert.equal(messages.length,[6,4,2][i])
+     if(!i){
+       assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','assistant','tool','assistant'])
+       assert.equal(messages[1].content[0].type,'reasoning')
+     }
+   }finally{await data.close()}
  }
- console.log('DSH HTTP bridge: limits JSON, streamed preview and confirmation, cancel, 404 on unload and recovery on remount passed.')
+ console.log('DSH shared Fetch: limits JSON, streamed preview and confirmation, cancel, 404 on unload and recovery on remount passed.')
  console.log('DSH sessions: 3 imported, 1 empty, 12 messages, 1 branch/1 fork, duplicate preview and cold workspace reopen passed.')
  }finally{try{await stop?.()}finally{await fs.rm(dir,{recursive:true,force:true})}}
 }

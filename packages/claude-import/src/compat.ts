@@ -1,17 +1,16 @@
 /**
  * Runtime compatibility probe for DSH releases.
  *
- * Exact version pins break every Desktop auto-update (for example rc.3 -> rc.5)
- * even when the Session/Storage APIs this bundle uses are unchanged. Probe the
+ * Exact version pins break every Desktop auto-update. Probe the Session/Storage
  * APIs that are actually required instead: known-tested versions load quietly;
  * unknown versions load with a warning only when every required API is present;
  * a missing API rejects the bundle with a precise list.
  */
-export const testedVersions = new Set(['0.2.2-rc.3', '0.2.2-rc.5'])
+export const testedVersions = new Set(['0.3.0-rc.5'])
 
 export interface CompatibilityProbe {
   version: string
-  session: { Session?: unknown; SESSION_FORMAT_VERSION?: unknown }
+  session: { checkSessionLog?: unknown; SESSION_FORMAT_VERSION?: unknown }
   storageDomain: { defineDomain?: unknown; domainTable?: unknown }
   schema: { object?: unknown }
   zod: { object?: unknown }
@@ -27,8 +26,7 @@ function callable(value: unknown): boolean {
 
 export function assessDshCompatibility(probe: CompatibilityProbe): CompatibilityResult {
   const missing: string[] = []
-  const sessionCreate = (probe.session.Session as { create?: unknown } | undefined)?.create
-  if (!callable(sessionCreate)) missing.push('Session.create')
+  if (!callable(probe.session.checkSessionLog)) missing.push('checkSessionLog')
   if (typeof probe.session.SESSION_FORMAT_VERSION !== 'number') missing.push('SESSION_FORMAT_VERSION')
   if (!callable(probe.storageDomain.defineDomain)) missing.push('storageDomain.defineDomain')
   if (!callable(probe.storageDomain.domainTable)) missing.push('storageDomain.domainTable')
