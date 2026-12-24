@@ -4,7 +4,7 @@
 
 目标版本：DSH Desktop `0.3.0-rc.5`（0.2.2-rc.3 / 0.2.2-rc.5 请使用 0.1.4）；其他版本会在启动时探测必需 API，兼容时以警告模式加载。解析器与导入插件独立实现，MIT。
 
-> 当前状态：**P0 / v0.2.0（DSH 0.3.0-rc.5）**。已通过 23 项单元测试、构建、真实 DSH 集成测试与 62MB 合成导出规模测试。
+> 当前状态：**P0 / v0.2.0（DSH 0.3.0-rc.5）**。已通过 27 项单元测试、构建、真实 DSH 集成测试与 62MB 合成导出规模测试。
 
 ## 功能
 
@@ -21,10 +21,24 @@
 
 ## 环境
 
-- DeepSeek Harness Desktop `0.2.2-rc.3`
+- DeepSeek Harness Desktop `0.3.0-rc.5`
 - Node.js 24+
 - pnpm 11+
 - macOS（`test:dsh` 需要本机安装 DSH；构建/单测可跨平台）
+
+## 下载安装（推荐）
+
+无需自己构建：
+
+1. 从 [GitHub Releases](https://github.com/ChengliangCao/dsh-claude-import/releases) 下载 `dsh-claude-import-0.2.0.tgz`；
+2. 打开 DSH → **Plugins → Add plugin**，选择该 `.tgz`；
+3. 完整退出并重开 DSH；
+4. 打开 **Settings → 导入**。
+
+若界面只接受目录：把 `.tgz` 解压，选择里面的 `package` 目录。
+
+> 这是 DSH 插件包，不是独立桌面软件。  
+> `0.2.0` 对应 DSH `0.3.0-rc.5`；DSH `0.2.2-rc.3 / rc.5` 请下载 `0.1.4` release。
 
 ## 构建与测试
 
@@ -42,7 +56,7 @@ npm run test:dsh
 - `test:dsh`：用本机 DSH Electron runtime、临时 Workspace、真实 JSONL 与 storage 服务检查权限、导入、卸载与冷启动回放；
 - 其他 DSH 安装位置可设置 `DSH_NODE_EXECUTABLE` 与 `DSH_INSTALL_DIR`。
 
-## 安装到 DSH
+## 从源码构建后安装
 
 1. 构建；
 2. 在 DSH 中打开 **Plugins → Add plugin**，选择：
